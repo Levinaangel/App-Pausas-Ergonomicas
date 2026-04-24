@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Pausas Ergonômicas</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+body{margin:0;font-family:sans-serif;background:#f4f6f9;}
+.header{background:#2f4f63;color:white;text-align:center;padding:18px;font-weight:bold;}
+.container{padding:15px;}
+.card{background:white;padding:15px;border-radius:15px;margin-bottom:10px;}
+button{width:100%;padding:14px;margin-top:10px;border:none;border-radius:12px;background:#22c55e;color:white;}
+.btn-sec{background:#e5e7eb;color:#000;}
+canvas{border:1px solid #ccc;border-radius:10px;width:100%;height:150px;touch-action:none;}
+.tela{display:none;}
+</style>
+</head>
+
+<body>
+
+<div class="header">Pausas Ergonômicas</div>
+
+<!-- HOME -->
+<div id="home" class="tela" style="display:block;">
+<div class="container">
+<div class="card">
+
+<label>Selecione a Unidade</label>
+<select id="unidade">
+<option value="">Selecione</option>
+<option>ARN</option><option>BTS</option><option>MFI</option>
+<option>JNB</option><option>JBO</option><option>PGO</option>
+<option>BTU</option><option>MNS</option>
+<option>CGA</option><option>MSO</option><option>PRN</option>
+<option>RLM</option><option>PLA</option><option>TGA</option>
+<option>AGE</option><option>BGE</option><option>SGL</option>
+</select>
+
+<button onclick="entrar()">Entrar</button>
+
+</div>
+</div>
+</div>
+
+<!-- MENU -->
+<div id="menu" class="tela">
+<div class="container">
+<div class="card"><b>Unidade:</b> <span id="unidadeMenu"></span></div>
+<button onclick="irPara('inspecao')">Inspeção</button>
+</div>
+</div>
+
+<!-- INSPEÇÃO -->
+<div id="inspecao" class="tela">
+<div class="container">
+
+<button class="btn-sec" onclick="irPara('menu')">⬅ Voltar</button>
+
+<div class="card" id="areaPDF">
+
+<b>Unidade:</b> <span id="unidadeInspecao"></span>
+
+<label>Tipo</label>
+<select id="tipo" onchange="carregar()">
+<option value="">Selecione</option>
+<option value="termica">Térmica</option>
+<option value="psico">Psicofisiológica</option>
+</select>
+
+<div id="conteudo"></div>
+
+<button onclick="calc()">Calcular adesão</button>
+<div id="res"></div>
+
+<label>Plano de ação</label>
+<textarea id="plano"></textarea>
+
+<h4>Assinaturas</h4>
+
+<label>Supervisor</label>
+<canvas id="sup"></canvas>
+
+<label>Gerente</label>
+<canvas id="ger"></canvas>
+
+<label>SESMT</label>
+<canvas id="sesmt"></canvas>
+
+<button onclick="pdf()">Gerar PDF</button>
+<button class="btn-sec" onclick="limpar()">Limpar</button>
+
+</div>
+
+</div>
+</div>
+
+<script>
+
+let unidadeGlobal="";
+
+function irPara(t){
+document.querySelectorAll(".tela").forEach(e=>e.style.display="none");
+document.getElementById(t).style.display="block";
+}
+
+function entrar(){
+let u=unidade.value;
+if(!u){alert("Selecione a unidade");return;}
+unidadeGlobal=u;
+unidadeMenu.innerText=u;
+unidadeInspecao.innerText=u;
+irPara('menu');
+}
+
+// CHECKLIST
+function pergunta(t){
+return `<div class="card"><p>${t}</p>
+<select><option>Conforme</option><option>Não conforme</option></select></div>`;
+}
+
+function carregar(){
+let html=`<select id="pausa"><option>1ª</option><option>2ª</option><option>3ª</option><option>4ª</option></select>`;
+
+if(tipo.value==="termica"){
+html+=pergunta("As pausas estão sendo realizadas?")+pergunta("Dentro de 1h40?")+pergunta("20 min?")+pergunta("Fora ambiente?")+pergunta("4ª pausa?");
+}else{
+html+=pergunta("Pausa realizada?")+pergunta("Dentro de 2h?")+pergunta("20 min?")+pergunta("Fora ambiente?")+pergunta("4ª pausa?");
+}
+conteudo.innerHTML=html;
+}
+
+// ADESÃO
+function calc(){
+let c=document.querySelectorAll("#conteudo .card");
+let ok=0,nao=[];
+c.forEach(x=>{
+let p=x.querySelector("p").innerText;
+let r=x.querySelector("select").value;
+if(r==="Conforme") ok++; else nao.push(p);
+});
+res.innerHTML="Adesão: "+((ok/c.length)*100).toFixed(1)+"%";
+plano.value=nao.join("\n");
+}
+
+// ASSINATURA REAL (TOUCH + MOUSE)
+function ativarCanvas(id){
+let c=document.getElementById(id);
+let ctx=c.getContext("2d");
+let drawing=false;
+
+function getPos(e){
+let rect=c.getBoundingClientRect();
+return {
+x:(e.touches?e.touches[0].clientX:e.clientX)-rect.left,
+y:(e.touches?e.touches[0].clientY:e.clientY)-rect.top
+};
+}
+
+c.addEventListener("mousedown",e=>{
+drawing=true;
+let p=getPos(e);
+ctx.beginPath();
+ctx.moveTo(p.x,p.y);
+});
+
+c.addEventListener("mousemove",e=>{
+if(!drawing) return;
+let p=getPos(e);
+ctx.lineTo(p.x,p.y);
+ctx.stroke();
+});
+
+c.addEventListener("mouseup",()=>drawing=false);
+
+c.addEventListener("touchstart",e=>{
+drawing=true;
+let p=getPos(e);
+ctx.beginPath();
+ctx.moveTo(p.x,p.y);
+});
+
+c.addEventListener("touchmove",e=>{
+e.preventDefault();
+let p=getPos(e);
+ctx.lineTo(p.x,p.y);
+ctx.stroke();
+});
+
+c.addEventListener("touchend",()=>drawing=false);
+}
+
+window.onload=()=>{
+["sup","ger","sesmt"].forEach(ativarCanvas);
+};
+
+// LIMPAR
+function limpar(){
+tipo.value="";
+conteudo.innerHTML="";
+plano.value="";
+res.innerHTML="";
+["sup","ger","sesmt"].forEach(id=>{
+let c=document.getElementById(id);
+c.getContext("2d").clearRect(0,0,c.width,c.height);
+});
+}
+
+// PDF CORRIGIDO
+async function pdf(){
+const { jsPDF }=window.jspdf;
+
+let clone=document.getElementById("areaPDF").cloneNode(true);
+
+// remover botões
+clone.querySelectorAll("button").forEach(b=>b.remove());
+
+// inserir assinaturas
+["sup","ger","sesmt"].forEach(id=>{
+let img=document.createElement("img");
+img.src=document.getElementById(id).toDataURL();
+img.style.width="200px";
+let alvo=clone.querySelector("#"+id);
+if(alvo) alvo.replaceWith(img);
+});
+
+// adicionar data
+let topo=document.createElement("p");
+topo.innerHTML=`Unidade: ${unidadeGlobal}<br>${new Date().toLocaleString()}`;
+clone.prepend(topo);
+
+let div=document.createElement("div");
+div.appendChild(clone);
+document.body.appendChild(div);
+
+// esperar render
+await new Promise(r=>setTimeout(r,500));
+
+let canvas=await html2canvas(div,{scale:2});
+document.body.removeChild(div);
+
+let pdf=new jsPDF();
+pdf.addImage(canvas.toDataURL(),"PNG",0,0,210,(canvas.height*210)/canvas.width);
+pdf.save("inspecao.pdf");
+}
+
+</script>
+
+</body>
+</html>
